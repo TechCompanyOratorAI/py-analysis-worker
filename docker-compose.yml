@@ -1,14 +1,19 @@
-version: '3.8'
-
 services:
   slide-worker:
     build: .
     container_name: py-slide-worker
     env_file:
       - .env
-    # To include gcp-vision-key.json, you might need to map it via volumes if you excluded it in .dockerignore but want to use it locally.
+    environment:
+      OCR_USE_GPU: ${OCR_USE_GPU:-true}
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    gpus:
+      - driver: nvidia
+        count: all
+        capabilities:
+          - gpu
     volumes:
       - .:/app
-      - ./gcp-vision-key.json:/app/gcp-vision-key.json:ro
     restart: unless-stopped
     command: python worker.py

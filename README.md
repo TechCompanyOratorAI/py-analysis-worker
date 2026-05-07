@@ -21,8 +21,7 @@ py-analysis-worker/
 │   └── __init__.py
 ├── config/                        # Configuration
 │   ├── __init__.py
-│   ├── config.py                 # Environment variables & settings
-│   └── env.example               # Environment template
+│   └── config.py                 # Environment variables & settings
 ├── scripts/                       # Entry point scripts
 │   ├── main.py                   # Main polling loop
 │   └── run_worker.py             # Alternative entry point
@@ -50,7 +49,7 @@ pip install -r requirements.txt
 
 ```bash
 # Copy environment template
-cp config/env.example .env
+cp .env.example .env
 
 # Edit environment variables
 nano .env
@@ -59,6 +58,9 @@ nano .env
 ### 3. Run the Worker
 
 ```bash
+# Docker GPU worker
+docker compose up --build
+
 # Recommended: Use main entry point
 python3 worker.py
 
@@ -158,6 +160,33 @@ WEBHOOK_SECRET=your_webhook_secret
 
 # OCR Configuration (Optional)
 OCR_LANGUAGE=vie+eng
+OCR_USE_GPU=true
+```
+
+`OCR_USE_GPU=true` enables EasyOCR GPU mode when CUDA is visible to PyTorch. If CUDA is not available, the worker logs a warning and falls back to CPU.
+
+## GPU Docker Setup On Another Machine
+
+Install Docker, NVIDIA driver, and NVIDIA Container Toolkit on the target machine. Verify Docker can see the GPU:
+
+```bash
+docker run --rm --gpus all nvidia/cuda:12.1.1-base-ubuntu22.04 nvidia-smi
+```
+
+Then run the worker:
+
+```bash
+cp .env.example .env
+nano .env
+docker compose up --build -d
+docker compose logs -f slide-worker
+```
+
+The image installs CUDA-enabled PyTorch from `https://download.pytorch.org/whl/cu121`. If your target machine needs another CUDA wheel index, build with:
+
+```bash
+docker compose build --build-arg TORCH_INDEX_URL=https://download.pytorch.org/whl/cu124
+docker compose up -d
 ```
 
 ## 🐛 Troubleshooting

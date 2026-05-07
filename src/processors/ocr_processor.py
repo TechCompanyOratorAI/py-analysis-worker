@@ -7,7 +7,7 @@ import os
 import logging
 import threading
 from typing import Optional, List, Dict
-from config.config import OCR_LANGUAGE, check_library_availability
+from config.config import OCR_LANGUAGE, OCR_USE_GPU, check_library_availability
 from config.memory_config import check_memory_usage, is_memory_available, optimize_memory, MAX_IMAGE_SIZE, _ocr_semaphore
 
 logger = logging.getLogger(__name__)
@@ -30,6 +30,25 @@ if LIBS['CV2_AVAILABLE']:
 
 class OCRProcessor:
     """OCR processor for extracting text from images and PDFs using EasyOCR"""
+
+    @staticmethod
+    def _should_use_gpu() -> bool:
+        """Return True only when GPU OCR is requested and CUDA is available."""
+        if not OCR_USE_GPU:
+            return False
+
+        try:
+            import torch
+            if torch.cuda.is_available():
+                device_name = torch.cuda.get_device_name(0)
+                logger.info(f"CUDA GPU detected for EasyOCR: {device_name}")
+                return True
+
+            logger.warning("OCR_USE_GPU=true but CUDA is not available. Falling back to CPU.")
+        except Exception as e:
+            logger.warning(f"OCR_USE_GPU=true but PyTorch CUDA check failed: {e}. Falling back to CPU.")
+
+        return False
     
     def __init__(self):
         """Initialize OCR processor"""
@@ -45,10 +64,10 @@ class OCRProcessor:
                 if not langs:
                     langs = ['vi', 'en']
                     
-                # Initialize with languages and gpu=False to save RAM on standard instances
-                logger.info(f"Loading EasyOCR model for languages: {langs}...")
-                self.easyocr_reader = easyocr.Reader(langs, gpu=False)
-                logger.info("✅ EasyOCR initialized successfully")
+                use_gpu = self._should_use_gpu()
+                logger.info(f"Loading EasyOCR model for languages: {langs} (gpu={use_gpu})...")
+                self.easyocr_reader = easyocr.Reader(langs, gpu=use_gpu)
+                logger.info(f"✅ EasyOCR initialized successfully on {'GPU' if use_gpu else 'CPU'}")
             except Exception as e:
                 logger.error(f"⚠️ Failed to initialize EasyOCR: {e}")
                 self.easyocr_reader = None
